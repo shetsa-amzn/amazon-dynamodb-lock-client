@@ -302,7 +302,7 @@ public class AmazonDynamoDBLockClientOptions {
     }
 
     /**
-     * @return The person that is acquiring the lock (for example, box.amazon.com.)
+     * @return The person that is acquiring the lock (for example, box.amazon.com)
      */
     String getOwnerName() {
         return this.ownerName;
