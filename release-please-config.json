@@ -6,6 +6,7 @@
       "release-type": "maven",
       "package-name": "dynamodb-lock-client",
       "include-v-in-tag": true,
+      "include-component-in-tag": false,
       "skip-snapshot": true,
       "changelog-path": "CHANGELOG.md",
       "extra-files": ["README.md"]
