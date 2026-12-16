@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "c85c65e7e19d8d4e893f11fc894a03f9ddb271b9",
+  "packages": {
+    ".": {
+      "release-type": "maven",
+      "package-name": "dynamodb-lock-client",
+      "include-v-in-tag": true,
+      "skip-snapshot": true,
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": ["README.md"]
+    }
+  }
+}

@@ -22,6 +22,7 @@ within a customizable leaseDuration that you set.
 ## Getting Started
 To use the Amazon DynamoDB Lock Client, declare a dependency on the latest version of
 this artifact in Maven in your pom.xml.
+<!-- x-release-please-start-version -->
 ```xml
 <dependency>
     <groupId>com.amazonaws</groupId>
@@ -29,6 +30,7 @@ this artifact in Maven in your pom.xml.
     <version>1.5.0</version>
 </dependency>
 ```
+<!-- x-release-please-end -->
 
 Then, you need to set up a DynamoDB table that has a hash key on a key with the name `key`.
 For your convenience, there is a static method in the AmazonDynamoDBLockClient class called
