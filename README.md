@@ -13,7 +13,7 @@ let's say you have a distributed system that needs to periodically do work on a 
 (or a given customer, or any other object) and you want to make sure that two boxes don't work
 on the same campaign/customer at the same time. An easy way to fix this is to write a system that takes
 a lock on a customer, but fine-grained locking is a tough problem. This library attempts to simplify
-this locking problem on top of DynamoDB.
+this locking problem on top of Amazon DynamoDB.
 
 Another use case is leader election. If you only want one host to be the leader, then this lock
 client is a great way to pick one. When the leader fails, it will fail over to another host
