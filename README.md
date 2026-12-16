@@ -27,7 +27,7 @@ this artifact in Maven in your pom.xml.
 <dependency>
     <groupId>com.amazonaws</groupId>
     <artifactId>dynamodb-lock-client</artifactId>
-    <version>1.5.1</version>
+    <version>1.5.2</version>
 </dependency>
 ```
 <!-- x-release-please-end -->
