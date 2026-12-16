@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   release-please:
-    if: github.repository == 'awslabs/amazon-dynamodb-lock-client'
+    # FORK-ONLY (rehearsal): guard points at the fork. Upstream keeps awslabs.
+    if: github.repository == 'shetsa-amzn/amazon-dynamodb-lock-client'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -116,7 +117,18 @@ jobs:
         run: >-
           mvn -B -ntp clean deploy -Pintegration-tests,ossrh-release -Dgpg.signer=bc
           "-Dcentral.autoPublish=$AUTO_PUBLISH" "-Dcentral.waitUntil=$WAIT_UNTIL"
+          -Dcentral.skipUpload=true
 
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: target/dynamodb-lock-client-*.jar
+
+      # FORK-ONLY (rehearsal): keep the jars and the bundle so the attestation
+      # can be checked with gh attestation verify on the same bytes.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-jars
+          path: |
+            target/dynamodb-lock-client-*.jar
+            target/central-publishing/central-bundle.zip
+          retention-days: 3
