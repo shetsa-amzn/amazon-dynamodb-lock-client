@@ -1,0 +1,120 @@
+# Release-PR flow: release-please keeps a release pull request open on master.
+# Merging it tags vX.Y.Z, and the publish job below signs and uploads that commit
+# to Maven Central. Ordinary merges publish nothing.
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+permissions: {}
+
+concurrency:
+  group: release-master
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.repository == 'awslabs/amazon-dynamodb-lock-client'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write        # tag and GitHub release
+      pull-requests: write   # open and update the release pull request
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+      sha: ${{ steps.rp.outputs.sha }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # With the default GITHUB_TOKEN, CI does not run on the release pull
+          # request by itself. A GitHub App installation token here fixes that.
+
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: maven-central   # deployment branch rule: master only; holds the 4 secrets
+    permissions:
+      contents: read
+      id-token: write            # Sigstore certificate for actions/attest only
+      attestations: write
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.release-please.outputs.version }}
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+
+      # No dependency cache in the job that holds secrets.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: '8'
+          server-id: central                              # pom.xml publishingServerId
+          server-username-env-var: CENTRAL_TOKEN_USERNAME # names of env vars, not values
+          server-password-env-var: CENTRAL_TOKEN_PASSWORD
+
+      - name: Check tag, pom version and Maven Central
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version '$VERSION' is not X.Y.Z"; exit 1; }
+          [[ "$TAG" == "v$VERSION" ]] || { echo "::error::tag '$TAG' is not v$VERSION"; exit 1; }
+          pom_version="$(mvn -B -q -N help:evaluate -Dexpression=project.version -DforceStdout)"
+          [[ "$pom_version" == "$VERSION" ]] || { echo "::error::pom says $pom_version, release is $VERSION"; exit 1; }
+          url="https://repo1.maven.org/maven2/com/amazonaws/dynamodb-lock-client/$VERSION/dynamodb-lock-client-$VERSION.pom"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "$url")"
+          [[ "$code" == "404" ]] || { echo "::error::$VERSION answers HTTP $code on Maven Central, refusing to publish"; exit 1; }
+          echo "Publishing $VERSION from $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Fails in seconds, before the 3-minute build, if a secret is missing or
+      # the key is not an armored private key. Prints names only, never values.
+      - name: Check release secrets are present
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in CENTRAL_TOKEN_USERNAME CENTRAL_TOKEN_PASSWORD MAVEN_GPG_KEY MAVEN_GPG_PASSPHRASE; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then echo "::error::missing secrets: ${missing[*]}"; exit 1; fi
+          [[ "$MAVEN_GPG_KEY" == "-----BEGIN PGP PRIVATE KEY BLOCK-----"* ]] || { echo "::error::MAVEN_GPG_KEY is not an ASCII-armored private key"; exit 1; }
+
+      # CENTRAL_AUTO_PUBLISH is a variable on the maven-central environment.
+      # Unset or anything but "true": upload, validate, stop; a person presses Publish.
+      - name: Choose publish mode
+        id: mode
+        env:
+          AUTO: ${{ vars.CENTRAL_AUTO_PUBLISH }}
+        run: |
+          if [[ "$AUTO" == "true" ]]; then
+            echo "args=-Dcentral.autoPublish=true -Dcentral.waitUntil=published" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=-Dcentral.autoPublish=false -Dcentral.waitUntil=validated" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build, test, sign and upload
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}              # ASCII-armored secret key
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+          MODE_ARGS: ${{ steps.mode.outputs.args }}
+        run: mvn -B -ntp clean deploy -Pintegration-tests,ossrh-release -Dgpg.signer=bc $MODE_ARGS
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: target/dynamodb-lock-client-*.jar
