@@ -100,9 +100,9 @@ jobs:
           AUTO: ${{ vars.CENTRAL_AUTO_PUBLISH }}
         run: |
           if [[ "$AUTO" == "true" ]]; then
-            echo "args=-Dcentral.autoPublish=true -Dcentral.waitUntil=published" >> "$GITHUB_OUTPUT"
+            { echo "auto_publish=true"; echo "wait_until=published"; } >> "$GITHUB_OUTPUT"
           else
-            echo "args=-Dcentral.autoPublish=false -Dcentral.waitUntil=validated" >> "$GITHUB_OUTPUT"
+            { echo "auto_publish=false"; echo "wait_until=validated"; } >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build, test, sign and upload
@@ -111,8 +111,11 @@ jobs:
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}              # ASCII-armored secret key
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-          MODE_ARGS: ${{ steps.mode.outputs.args }}
-        run: mvn -B -ntp clean deploy -Pintegration-tests,ossrh-release -Dgpg.signer=bc $MODE_ARGS
+          AUTO_PUBLISH: ${{ steps.mode.outputs.auto_publish }}
+          WAIT_UNTIL: ${{ steps.mode.outputs.wait_until }}
+        run: >-
+          mvn -B -ntp clean deploy -Pintegration-tests,ossrh-release -Dgpg.signer=bc
+          "-Dcentral.autoPublish=$AUTO_PUBLISH" "-Dcentral.waitUntil=$WAIT_UNTIL"
 
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
