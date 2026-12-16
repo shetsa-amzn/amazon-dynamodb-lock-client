@@ -45,7 +45,6 @@ jobs:
       contents: read
       id-token: write            # Sigstore certificate for actions/attest only
       attestations: write
-      artifact-metadata: write
     env:
       VERSION: ${{ needs.release-please.outputs.version }}
       TAG: ${{ needs.release-please.outputs.tag_name }}
