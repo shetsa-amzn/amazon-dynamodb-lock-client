@@ -3,9 +3,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, tmp/hosted-ci-base]
   push:
-    branches: [master]
+    branches: [master, tmp/hosted-ci-head]
 
 permissions:
   contents: read
