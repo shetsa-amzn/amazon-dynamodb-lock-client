@@ -1,6 +1,6 @@
 # Amazon DynamoDB Lock Client
 
-The Amazon DynamoDB Lock Client is a general purpose distributed locking library
+The Amazon DynamoDB Lock Client is a general-purpose distributed locking library
 built for DynamoDB. The DynamoDB Lock Client supports both fine-grained and
 coarse-grained locking as the lock keys can be any arbitrary string, up to a
 certain length. DynamoDB Lock Client is an open-source project that will be
